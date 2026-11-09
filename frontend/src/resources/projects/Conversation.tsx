@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'reac
 import { useGetIdentity, useNotification, useTranslate } from '@refinedev/core';
 import { useCollection, useOutbox } from '@activitypods/refine-hooks';
 import { fetchWithSession } from '@activitypods/refine-providers';
-import { Avatar, Button, Card, Empty, Flex, Input, Spin, Typography } from 'antd';
+import { Avatar, Button, Empty, Flex, Input, Spin, Typography } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { authProvider } from '../../config/providers';
@@ -149,20 +149,17 @@ const Conversation = ({ project }: { project: Project }) => {
   };
 
   return (
-    <Card
-      style={{ flex: 1, minHeight: 0 }}
-      styles={{ body: { height: '100%', display: 'flex', flexDirection: 'column' } }}
-    >
+    <Flex vertical style={{ flex: 1, minHeight: 0 }}>
       <div
         ref={scrollRef}
         onScroll={onScroll}
         data-testid="messages"
-        style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 8 }}
+        style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, padding: 16 }}
       >
         {collection.isFetchingNextPage && <Spin style={{ alignSelf: 'center' }} />}
         {collection.isLoading && <Spin style={{ alignSelf: 'center' }} />}
         {collection.isSuccess && messages.length === 0 && (
-          <Empty description={translate('conversation.empty', 'No message yet')} />
+          <Empty description={translate('conversation.empty', 'No message yet')} style={{ marginTop: 48 }} />
         )}
         {messages.map(message => (
           <MessageItem
@@ -172,8 +169,8 @@ const Conversation = ({ project }: { project: Project }) => {
           />
         ))}
       </div>
-      <form onSubmit={send}>
-        <Flex gap={8}>
+      <form onSubmit={send} style={{ padding: '12px 16px' }}>
+        <Flex gap={10} align="end">
           <Input.TextArea
             value={content}
             onChange={e => setContent(e.target.value)}
@@ -182,16 +179,20 @@ const Conversation = ({ project }: { project: Project }) => {
             }}
             placeholder={translate('conversation.placeholder', 'Write a message')}
             autoSize={{ minRows: 1, maxRows: 6 }}
+            style={{ borderRadius: 20, padding: '9px 16px' }}
           />
           <Button
             type="primary"
+            shape="circle"
+            size="large"
             htmlType="submit"
             icon={<SendOutlined />}
             aria-label={translate('conversation.send', 'Send')}
+            style={{ flex: '0 0 auto', width: 42, height: 42 }}
           />
         </Flex>
       </form>
-    </Card>
+    </Flex>
   );
 };
 

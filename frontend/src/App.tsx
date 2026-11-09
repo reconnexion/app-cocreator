@@ -14,7 +14,7 @@ import { authProvider, dataProvider, liveProvider } from './config/providers';
 import { APP_LANG, POD_PROVIDER_BASE_URL } from './config/env';
 import { i18nProvider } from './i18n';
 import Layout from './Layout';
-import ProjectList from './resources/projects/ProjectList';
+import NoProjectOpen from './resources/projects/NoProjectOpen';
 import ProjectShow from './resources/projects/ProjectShow';
 
 const App = () => (
@@ -51,7 +51,7 @@ const App = () => (
             >
               <Route index element={<NavigateToResource resource="projects" />} />
               <Route path="/projects">
-                <Route index element={<ProjectList />} />
+                <Route index element={<NoProjectOpen />} />
                 <Route path="show/:id" element={<ProjectShow />} />
               </Route>
               <Route path="*" element={<ErrorComponent />} />

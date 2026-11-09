@@ -12,7 +12,9 @@ export default {
     invited: 'Invité·e',
     invite: 'Inviter',
     invite_confirm: 'Envoyer les invitations',
-    no_contacts: 'Aucun contact pour le moment'
+    no_contacts: 'Aucun contact pour le moment',
+    none_open: 'Choisissez un projet dans la liste',
+    back: 'Retour'
   },
   conversation: {
     empty: 'Aucun message pour le moment',
