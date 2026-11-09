@@ -1,4 +1,4 @@
-# App Builder
+# App Cocreator
 
 Create and modify ActivityPods applications as a group, by chatting.
 
