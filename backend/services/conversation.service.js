@@ -42,8 +42,12 @@ module.exports = {
       // Messages of the project's creator are already stored in the right Pod
       async onEmit(ctx, activity, actorUri) {
         const note = activity.object;
+        // Copies of the other members' messages are handled on reception
+        if (note.attributedTo !== actorUri) return;
         const project = await this.getProject(ctx, note, actorUri);
-        if (project) await this.addToConversation(ctx, note.id, project, actorUri);
+        if (!project) return;
+        await this.addToConversation(ctx, note.id, project, actorUri);
+        await this.callAgentIfMentioned(ctx, note, note.id, project, actorUri);
       },
       // Other members send their messages to the project's creator, like FEP-171b's conversation owner
       async onReceive(ctx, activity, actorUri) {
@@ -70,7 +74,28 @@ module.exports = {
           actorUri
         });
         await this.addToConversation(ctx, messageUri, project, actorUri);
+        await this.callAgentIfMentioned(ctx, note, messageUri, project, actorUri);
       }
+    }
+  },
+  actions: {
+    async postAgentMessage(ctx) {
+      const { projectUri, content, inReplyTo, actorUri } = ctx.params;
+      const { body: project } = await ctx.call('pod-resources.get', { resourceUri: projectUri, actorUri });
+      const app = await ctx.call('app.get');
+      const messageUri = await ctx.call('notes.post', {
+        resource: {
+          type: 'Note',
+          attributedTo: app.id,
+          content,
+          context: projectUri,
+          inReplyTo,
+          published: new Date().toISOString()
+        },
+        actorUri
+      });
+      await this.addToConversation(ctx, messageUri, project, actorUri);
+      return messageUri;
     }
   },
   methods: {
@@ -86,6 +111,11 @@ module.exports = {
         actorUri
       });
       return members.includes(memberUri);
+    },
+    async callAgentIfMentioned(ctx, note, messageUri, project, actorUri) {
+      if (await ctx.call('agent.isMentioned', { tag: note.tag })) {
+        await ctx.call('agent.request', { projectUri: project.id, messageUri, actorUri });
+      }
     },
     async addToConversation(ctx, messageUri, project, actorUri) {
       await ctx.call('pod-permissions.add', {

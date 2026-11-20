@@ -9,11 +9,15 @@ export type Project = BaseRecord & {
   'pair:involves'?: string | { id: string } | (string | { id: string })[];
 };
 
+export type Mention = { type: 'Mention'; href: string; name: string };
+
 export type Message = {
   id: string;
   attributedTo: string;
   content: string;
   published: string;
+  tag?: Mention | Mention[];
+  inReplyTo?: string | { id: string };
 };
 
 type Reference = string | { id: string };

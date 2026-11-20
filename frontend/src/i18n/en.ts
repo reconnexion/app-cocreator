@@ -19,6 +19,8 @@ export default {
   conversation: {
     empty: 'No message yet',
     placeholder: 'Write a message',
-    send: 'Send'
+    send: 'Send',
+    agent: 'Agent',
+    agent_thinking: 'The agent is thinking…'
   }
 };

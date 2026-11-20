@@ -86,7 +86,11 @@ const ProjectPage = ({ id }: { id: string }) => {
           </Flex>
         )}
       </Flex>
-      {project && getConversationUri(project) ? <Conversation project={project} /> : <Spin style={{ marginTop: 48 }} />}
+      {project && getConversationUri(project) ? (
+        <Conversation project={project} memberUris={memberUris} />
+      ) : (
+        <Spin style={{ marginTop: 48 }} />
+      )}
       {project && isInviting && (
         <InviteDialog
           project={project}
