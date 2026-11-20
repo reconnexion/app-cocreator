@@ -29,8 +29,7 @@ module.exports = {
     }
   },
   methods: {
-    async getRecentMessages(ctx, projectUri, actorUri) {
-      const { body: project } = await ctx.call('pod-resources.get', { resourceUri: projectUri, actorUri });
+    async getRecentMessages(ctx, project, actorUri) {
       const collectionUri = await ctx.call('projects.getCollectionUriFromResource', { resource: project });
       let { body: page } = await ctx.call('pod-resources.get', { resourceUri: collectionUri, actorUri });
       if (!page.orderedItems && page.first) {
@@ -42,8 +41,15 @@ module.exports = {
         .slice(0, CONTEXT_MESSAGES)
         .reverse();
     },
-    async getName(ctx, actorUri, appUri, creatorUri) {
-      if (actorUri === appUri) return 'Agent';
+    // Earlier messages are already in the OpenClaw session
+    getNewMessages(messages, appUri) {
+      const lastReply = messages.findLast(message => message.attributedTo === appUri);
+      if (!lastReply) return messages;
+      const replyTarget = typeof lastReply.inReplyTo === 'object' ? lastReply.inReplyTo.id : lastReply.inReplyTo;
+      const target = messages.find(message => message.id === replyTarget) || lastReply;
+      return messages.filter(message => message.published > target.published && message.attributedTo !== appUri);
+    },
+    async getName(ctx, actorUri, creatorUri) {
       const { body: actor } = await ctx.call('pod-resources.get', { resourceUri: actorUri, actorUri: creatorUri });
       if (actor?.url) {
         const { ok, body: profile } = await ctx.call('pod-resources.get', {
@@ -54,30 +60,44 @@ module.exports = {
       }
       return actor?.name || actor?.preferredUsername || actorUri;
     },
-    async buildPrompt(ctx, projectUri, messageUri, actorUri) {
+    async buildPrompt(ctx, project, messageUri, actorUri) {
       const app = await ctx.call('app.get');
-      const messages = await this.getRecentMessages(ctx, projectUri, actorUri);
+      const messages = this.getNewMessages(await this.getRecentMessages(ctx, project, actorUri), app.id);
       const names = {};
       for (const { attributedTo } of messages) {
         if (!names[attributedTo]) {
-          names[attributedTo] = await this.getName(ctx, attributedTo, app.id, actorUri).catch(() => attributedTo);
+          names[attributedTo] = await this.getName(ctx, attributedTo, actorUri).catch(() => attributedTo);
         }
       }
+      const format = message => `${names[message.attributedTo]}: ${message.content}`;
       const request = messages.find(message => message.id === messageUri);
-      const transcript = messages.map(message => `${names[message.attributedTo]}: ${message.content}`).join('\n');
-      return request
-        ? `${transcript}\n\n${names[request.attributedTo]} te mentionne dans ce message : ${request.content}`
-        : transcript;
+      const others = messages.filter(message => message !== request);
+      return [
+        others.length > 0 && `Messages échangés depuis ta dernière réponse :\n${others.map(format).join('\n')}`,
+        request && `Message qui te mentionne :\n${format(request)}`
+      ]
+        .filter(Boolean)
+        .join('\n\n');
     },
-    async askOpenClaw(projectUri, prompt) {
-      // Requests of a project share an OpenClaw session, so they are handled one after the other
-      const sessionKey = `agent:cocreator:${crypto.createHash('sha256').update(projectUri).digest('hex').slice(0, 32)}`;
+    // One OpenClaw session per project, named after it: requests are handled one after the other
+    getSessionKey(project) {
+      const slug = (project['pair:label'] || 'projet')
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40);
+      const hash = crypto.createHash('sha256').update(project.id).digest('hex').slice(0, 6);
+      return `agent:cocreator:${slug}-${hash}`;
+    },
+    async askOpenClaw(project, prompt) {
       const response = await fetch(urlJoin(CONFIG.OPENCLAW_URL, 'v1/chat/completions'), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${CONFIG.OPENCLAW_TOKEN}`,
           'Content-Type': 'application/json',
-          'x-openclaw-session-key': sessionKey
+          'x-openclaw-session-key': this.getSessionKey(project)
         },
         body: JSON.stringify({ model: 'openclaw/cocreator', messages: [{ role: 'user', content: prompt }] }),
         signal: AbortSignal.timeout(TIMEOUT)
@@ -97,8 +117,9 @@ module.exports = {
         const ctx = this.broker.ContextFactory.create(this.broker, null, {}, {});
         let content;
         try {
-          const prompt = await this.buildPrompt(ctx, projectUri, messageUri, actorUri);
-          content = await this.askOpenClaw(projectUri, prompt);
+          const { body: project } = await ctx.call('pod-resources.get', { resourceUri: projectUri, actorUri });
+          const prompt = await this.buildPrompt(ctx, project, messageUri, actorUri);
+          content = await this.askOpenClaw(project, prompt);
         } catch (e) {
           this.logger.error(`Agent request about ${messageUri} failed: ${e.message}`);
           content = ERROR_REPLY[CONFIG.APP_LANG] || ERROR_REPLY.en;
